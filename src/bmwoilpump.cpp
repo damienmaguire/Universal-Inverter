@@ -17,45 +17,150 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 /*
- * Placeholder for the BMW 330e (PHEV) LIN oil pump.
- *
- * Frames not yet known - to be filled from a LIN capture of the 330e aux pump.
- * Nothing is sent on the LIN bus until the real message IDs and data layout
- * have been measured.
+ * BMW 330e (ZF IEP85) LIN oil pump. See bmwoilpump.h for an overview and
+ * linpump.h for the frame layout.
  */
 
 #include "bmwoilpump.h"
+#include "digio.h"
+#include "errormessage.h"
+#include "params.h"
+
+//! \brief The pump keeps running until the motor is this much faster than
+//! bmwpumprpm, so it does not flick on and off around the switch point
+//! (LIN_HYST_RPM in the 8HP-TCU)
+static const int32_t SpeedHysteresis = 50;
+
+//! \brief Number of 1 ms protocol steps in each 10 ms task
+static const int TicksPer10ms = 10;
 
 /**
- * \brief Initialise the BMW oil pump controller
+ * \brief Initialise the BMW oil pump controller. The protocol timings are the
+ * defaults in LinPump, which match the 8HP-TCU settings.
  */
 BmwOilPump::BmwOilPump()
-: lin(nullptr)
+: lin(nullptr), pump(), polledId(0), speedLow(false), faultPosted(false)
 {
 }
 
 /**
- * \brief Remember which LIN port the pump is connected to. This is the same
- * port used by the Tesla oil pump. The LIN transceiver is already switched on
- * by the Tesla pump code.
+ * \brief Remember which LIN port the pump is connected to and switch on the
+ * LIN transceiver. This is the same port the Tesla oil pump uses.
  */
 void BmwOilPump::SetLinInterface(LinBus* l)
 {
    lin = l;
+
+   DigIo::lin_wake.Clear();
+   DigIo::lin_nslp.Set();
 }
 
 /**
- * \brief Fast loop for sending commands and reading the pump status.
- * Empty until the LIN frames are known from a capture.
+ * \brief Decide whether the pump should run: only in Run mode and while the
+ * motor is slow enough that the gearbox's mechanical pump is not enough
+ */
+bool BmwOilPump::PumpWanted()
+{
+   int32_t speed = Param::GetInt(Param::speed);
+   int32_t onRpm = Param::GetInt(Param::bmwpumprpm);
+
+   if (speed < 0)
+      speed = -speed;
+
+   if (speedLow)
+      speedLow = speed < onRpm + SpeedHysteresis;
+   else
+      speedLow = speed < onRpm;
+
+   return Param::GetInt(Param::opmode) == MOD_RUN && speedLow;
+}
+
+/**
+ * \brief Pass the pump's answer to the frame we polled last time to the
+ * protocol code. LinBus has already checked the LIN checksum. The pointer
+ * covers the 8 data bytes followed by the checksum byte.
+ */
+void BmwOilPump::ProcessResponse()
+{
+   if (polledId != 0 && lin->HasReceived(polledId, 8))
+   {
+      pump.OnResponse(polledId, lin->GetReceivedBytes(), 9);
+   }
+   polledId = 0;
+}
+
+/**
+ * \brief Run the LIN schedule. The protocol code counts in 1 ms steps and
+ * starts one frame every 10 ms, so ten steps here give exactly one frame.
  */
 void BmwOilPump::Ms10Task()
 {
+   ProcessResponse();
+
+   bool run = PumpWanted();
+   // The pump wants the gearbox oil temperature. There is no sump sensor on
+   // the inverter, so the motor temperature is the closest reading we have.
+   int32_t oilTemp = Param::GetInt(Param::tmpm);
+
+   for (int i = 0; i < TicksPer10ms; i++)
+   {
+      LinSlot slot;
+
+      if (pump.Tick1ms(true, run, oilTemp, &slot))
+      {
+         if (slot.publish)
+         {
+            // Our command frame (0x30)
+            lin->Request(slot.id, slot.data, sizeof(slot.data));
+         }
+         else
+         {
+            // Ask the pump for a status frame, read on the next tick
+            lin->Request(slot.id, 0, 0);
+            polledId = slot.id;
+         }
+      }
+   }
 }
 
 /**
- * \brief Slow loop for oil temperature control.
- * Empty until the LIN frames are known from a capture.
+ * \brief Update the spot values and flag pump faults at a slower rate
  */
 void BmwOilPump::Ms100Task()
 {
+   const LinPumpStatus& st = pump.Status();
+
+   Param::SetInt(Param::pmprev, st.rpm);
+   Param::SetFloat(Param::upmp, st.supplymV / 1000.0f);
+   Param::SetFloat(Param::pmpcur, st.currentmA / 1000.0f);
+   Param::SetInt(Param::pmpeb0, st.eb0);
+   Param::SetInt(Param::pmpeb1, st.eb1);
+
+   uint8_t classes = pump.Classes();
+   Param::SetInt(Param::pmpfault, classes);
+
+   // Report only, as in the 8HP-TCU: log the fault once and keep running
+   if (classes != 0 && !faultPosted)
+   {
+      ErrorMessage::Post(ERR_OILPUMPFAULT);
+      faultPosted = true;
+   }
+   else if (classes == 0)
+   {
+      faultPosted = false;
+   }
+}
+
+/**
+ * \brief Called while another pump type is selected. Puts the protocol code
+ * in its off state so that if BMW is selected again it starts cleanly
+ * (clearing the pump's errors as the OEM does at switch-on). Sends nothing.
+ */
+void BmwOilPump::Stop()
+{
+   LinSlot slot;
+
+   pump.Tick1ms(false, false, 0, &slot);
+   polledId = 0;
+   speedLow = false;
 }

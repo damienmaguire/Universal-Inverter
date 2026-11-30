@@ -64,7 +64,7 @@ OBJSL		= stm32_sine.o hwinit.o stm32scheduler.o params.o terminal.o terminal_prj
            picontroller.o terminalcommands.o vehiclecontrol.o \
            stm32_can.o canmap.o canhardware.o cansdo.o sdocommands.o \
            GD31xxOI.o crc8.o teslamodel3.o linbus.o teslam3oilpump.o oiltempcontroller.o \
-           bmwoilpump.o
+           bmwoilpump.o linpump.o
 
 ifeq ($(CONTROL), SINE)
 	OBJSL += pwmgeneration-sine.o

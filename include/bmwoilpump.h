@@ -17,18 +17,28 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 /*
- * Placeholder for controlling the LIN electric oil pump used with the
- * BMW 330e (PHEV) gearbox motor.
+ * Drives the ZF IEP85 electric oil pump of the BMW 330e (PHEV) gearbox over
+ * LIN. The protocol itself lives in linpump.h / linpump.cpp, which are shared
+ * with the 8HP-TCU project and follow Ian's decode in 330E_LIN_OIL_PUMP.md.
+ * This class only moves the bytes between that code and the LIN port.
  *
- * Frames not yet known - to be filled from a LIN capture of the 330e aux pump.
- * Until then this class sends nothing on the LIN bus and reads nothing back.
- * It has the same interface as TeslaM3OilPump so it can be swapped in easily.
+ * The pump has no speed setting: it is either running or off. Here it is
+ * told to run while the inverter is in Run mode and the motor is turning
+ * slower than the "bmwpumprpm" parameter (500 rpm by default, as LinPumpRpm
+ * in the 8HP-TCU). Above that speed the gearbox's own mechanical pump takes
+ * over, as on the car.
+ *
+ * Bus settings are the same as for the Tesla pump: 19200 baud on the same
+ * LIN port, enhanced (LIN 2.x) checksum, 8-byte frames, one frame every
+ * 10 ms.
  */
 
 #ifndef BMWOILPUMP_H
 #define BMWOILPUMP_H
 
 #include "linbus.h"
+#include "linpump.h"
+#include <stdint.h>
 
 class BmwOilPump
 {
@@ -38,9 +48,18 @@ public:
    void SetLinInterface(LinBus* l);
    void Ms10Task();
    void Ms100Task();
+   void Stop();
 
 private:
-   LinBus* lin;
+   void ProcessResponse();
+   bool PumpWanted();
+
+private:
+   LinBus*  lin;
+   LinPump  pump;
+   uint8_t  polledId;
+   bool     speedLow;
+   bool     faultPosted;
 };
 
 #endif // BMWOILPUMP_H

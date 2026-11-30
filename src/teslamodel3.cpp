@@ -243,8 +243,9 @@ void TeslaModel3::Ms100Task()
     // every tick so the choice can be changed while running, no reset needed.
     // When set to Off nothing is sent on the LIN bus.
     // Only the Tesla pump reports oil temperature (tmpoil) and runs the oil
-    // temperature controller. With Off or BMW selected, tmpoil is not updated,
-    // so oil temperature derating has no effect.
+    // temperature controller. The BMW pump does not report oil temperature,
+    // so with Off or BMW selected tmpoil is not updated and oil temperature
+    // derating has no effect.
     switch (Param::GetInt(Param::oilpump))
     {
     case OILPUMP_TESLA:
@@ -267,11 +268,13 @@ void TeslaModel3::Ms10Task()
     {
     case OILPUMP_TESLA:
         oilpump.Ms10Task();
+        bmwOilpump.Stop();
         break;
     case OILPUMP_BMW:
         bmwOilpump.Ms10Task();
         break;
     default:
+        bmwOilpump.Stop();
         break;
     }
 }
@@ -279,7 +282,7 @@ void TeslaModel3::Ms10Task()
 // Instance of the oil pump controller
 TeslaM3OilPump TeslaModel3::oilpump;
 
-// Instance of the BMW oil pump controller (placeholder, sends nothing yet)
+// Instance of the BMW 330e oil pump controller
 BmwOilPump TeslaModel3::bmwOilpump;
 
 // Instance of the power off countdown counter
