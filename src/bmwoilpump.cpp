@@ -34,14 +34,40 @@ static const int32_t SpeedHysteresis = 50;
 //! \brief Number of 1 ms protocol steps in each 10 ms task
 static const int TicksPer10ms = 10;
 
-//! \brief bmwpumptmp at this value means "use the motor temperature"
-static const int32_t UseMotorTemp = -1;
+//! \brief bmwpumptmp at this value means "use the standard temperature"
+static const int32_t UseDefaultTemp = -1;
+
+//! \brief Temperature byte sent during the first part of a cold start
+//! (0x0A, -40 degC), from Damien's working pump controller
+static const uint8_t ColdStartTempByte = 0x0A;
+
+//! \brief Temperature byte sent after the cold start, unless bmwpumptmp is
+//! set (0x42, 16 degC), from Damien's working pump controller
+static const uint8_t DefaultTempByte = 0x42;
+
+//! \brief Byte 6 sent until the pump has accepted the run command. This is
+//! the value the pump itself sends back while it is off.
+static const uint8_t StartEchoByte = 0x73;
+
+//! \brief How long the cold start part lasts, in 10 ms steps (900 ms)
+static const uint16_t ColdStartTicks = 90;
+
+//! \brief Least time spent "off" with the normal temperature byte before the
+//! run command is sent, in 10 ms steps (100 ms, five commands). Damien's notes
+//! do not give a time for this step, so this is a short, safe pause.
+static const uint16_t ReadyTicks = 10;
+
+//! \brief If no status frame (0x32) arrives for this long, in 10 ms steps,
+//! the start-up sequence begins again (1.8 s, the OEM bus fault time)
+static const uint16_t NoReplyTicks = 180;
 
 /**
  * \brief The command byte sent to make the pump run, chosen by bmwpumpop.
  * 0x55 is what the 330e uses. 0xCC and 0x33 exist in the pump's protocol
  * but are untested and the 330e calibration never uses them. They are only
  * here so they can be tried on the bench if the pump runs too slowly.
+ * Byte 6 is not worked out from this byte: it follows the start-up sequence
+ * below (0x73, then a copy of the pump's own byte 6).
  */
 static uint8_t RunOperatingPoint()
 {
@@ -61,7 +87,9 @@ static uint8_t RunOperatingPoint()
  * defaults in LinPump, which match the 8HP-TCU settings.
  */
 BmwOilPump::BmwOilPump()
-: lin(nullptr), pump(), polledId(0), speedLow(false), faultPosted(false)
+: lin(nullptr), pump(), polledId(0), speedLow(false), faultPosted(false),
+  startState(START_COLD), stateTicks(0), statusAge(NoReplyTicks),
+  status32{}, newStatus(false)
 {
 }
 
@@ -120,45 +148,145 @@ void BmwOilPump::ProcessResponse()
 {
    if (polledId != 0 && lin->HasReceived(polledId, 8))
    {
-      pump.OnResponse(polledId, lin->GetReceivedBytes(), 9);
+      uint8_t frame[9];
+      const uint8_t* bytes = lin->GetReceivedBytes();
+
+      for (int i = 0; i < 9; i++)
+         frame[i] = bytes[i];
+
+      if (polledId == LINPUMP_ID_STATUS)
+      {
+         // Keep our own copy of the status frame. Byte 6 is the "echo"
+         // byte that has to be sent back to the pump in every command, and
+         // the status, operating point and speed are shown from here so
+         // they still show up if the checks below throw the frame away.
+         for (int i = 0; i < 8; i++)
+            status32[i] = frame[i];
+         statusAge = 0;
+         newStatus = true;
+
+         // The shared protocol code expects byte 6 to be a check value of
+         // byte 2 and drops the frame if it is not. On this pump byte 6 is
+         // an echo byte, so swap in the value the check expects (and fix
+         // the LIN checksum to suit). This only affects the copy handed
+         // over for fault reporting.
+         frame[6] = Lin::Crc8(&frame[2], 1);
+         frame[8] = Lin::ChecksumEnhanced(Lin::Pid(polledId), frame, 8);
+      }
+
+      pump.OnResponse(polledId, frame, 9);
    }
    polledId = 0;
 }
 
 /**
+ * \brief The temperature byte (byte 2) to send once the cold start is over:
+ * bmwpumptmp + 50 if it is set, otherwise 0x42 (16 degC). This is what
+ * Damien's working controller sends.
+ */
+static uint8_t TempByte()
+{
+   int32_t t = Param::GetInt(Param::bmwpumptmp);
+
+   if (t == UseDefaultTemp)
+      return DefaultTempByte;
+
+   t += 50;
+   return (uint8_t)(t < 0 ? 0 : (t > 255 ? 255 : t));
+}
+
+/**
+ * \brief Step the start-up sequence once every 10 ms. It follows Damien's
+ * working pump controller:
+ * 1. Cold start: "off" (0xAA), temperature byte 0x0A, byte 6 0x73, for
+ *    900 ms.
+ * 2. Ready: still "off", now with the normal temperature byte, for at least
+ *    100 ms.
+ * 3. Starting: when the pump should run, send the run byte with byte 6 still
+ *    0x73, and wait for a status frame saying all is well (byte 0 = 0).
+ * 4. Running: from then on byte 6 of every command is a copy of byte 6 of the
+ *    last status frame. Without this the pump reports a comms fault. When the
+ *    pump should stop we send "off" but keep copying byte 6.
+ * If the pump stops answering for 1.8 s we go back to step 1.
+ */
+void BmwOilPump::UpdateStartState(bool run)
+{
+   if (statusAge < NoReplyTicks)
+      statusAge++;
+
+   if (stateTicks < 0xFFFF)
+      stateTicks++;
+
+   if (startState != START_COLD && statusAge >= NoReplyTicks)
+   {
+      startState = START_COLD;
+      stateTicks = 0;
+   }
+
+   switch (startState)
+   {
+   case START_COLD:
+      if (stateTicks >= ColdStartTicks)
+         startState = START_READY;
+      break;
+   case START_READY:
+      if (run && stateTicks >= ColdStartTicks + ReadyTicks)
+      {
+         startState = START_STARTING;
+         newStatus = false; // wait for a status frame sent after our command
+      }
+      break;
+   case START_STARTING:
+      if (!run)
+         startState = START_READY;
+      else if (newStatus && status32[0] == 0)
+         startState = START_ECHO;
+      break;
+   default: // START_ECHO
+      break;
+   }
+   newStatus = false;
+}
+
+/**
+ * \brief Fill in our command frame (0x30) for the current step of the
+ * start-up sequence. Bytes 3 to 5 stay 0 and byte 7 (the counter, 0 to 15,
+ * one up for each command) comes from the shared protocol code.
+ */
+void BmwOilPump::FillCommand(uint8_t d[8], bool run)
+{
+   bool sendRun = run &&
+                  (startState == START_STARTING || startState == START_ECHO);
+
+   d[0] = sendRun ? RunOperatingPoint() : LINPUMP_OP_OFF;
+   d[1] = 0; // no flags, as in Damien's working controller
+   d[2] = startState == START_COLD ? ColdStartTempByte : TempByte();
+   d[6] = startState == START_ECHO ? status32[6] : StartEchoByte;
+}
+
+/**
  * \brief Run the LIN schedule. The protocol code counts in 1 ms steps and
  * starts one frame every 10 ms, so ten steps here give exactly one frame.
+ * Our command (0x30) goes every 20 ms, with a status request in between.
  */
 void BmwOilPump::Ms10Task()
 {
    ProcessResponse();
 
    bool run = PumpWanted();
-   // The pump wants the gearbox oil temperature. There is no sump sensor on
-   // the inverter, so the motor temperature is the closest reading we have.
-   // Setting bmwpumptmp to anything other than -1 sends that temperature
-   // instead, to rule out a cold or warm-up reading slowing the pump down.
-   int32_t oilTemp = Param::GetInt(Param::bmwpumptmp);
 
-   if (oilTemp == UseMotorTemp)
-      oilTemp = Param::GetInt(Param::tmpm);
+   UpdateStartState(run);
 
    for (int i = 0; i < TicksPer10ms; i++)
    {
       LinSlot slot;
 
-      if (pump.Tick1ms(true, run, oilTemp, &slot))
+      if (pump.Tick1ms(true, run, 0, &slot))
       {
          if (slot.publish)
          {
-            // Our command frame (0x30). If the pump is told to run, swap
-            // in the run byte chosen by bmwpumpop. Byte 6 is a check value
-            // worked out from byte 0, so it is worked out again here.
-            if (slot.id == LINPUMP_ID_CMD && slot.data[0] == LINPUMP_OP_RUN)
-            {
-               slot.data[0] = RunOperatingPoint();
-               slot.data[6] = Lin::Crc8(slot.data, 1);
-            }
+            // Our command frame (0x30), filled in by the start-up sequence
+            FillCommand(slot.data, run);
             lin->Request(slot.id, slot.data, sizeof(slot.data));
          }
          else
@@ -187,10 +315,10 @@ void BmwOilPump::Ms100Task()
    // The pump's own report of its speed and the command it is acting on.
    // These read 0 until the pump has answered and while its answers are
    // missing, so a 0 here can mean "no reply" as well as "stopped".
-   if (st.seen32 && !(pump.StatusWord() & LINPUMP_ST_NORX))
+   if (statusAge < NoReplyTicks)
    {
-      Param::SetInt(Param::pmprpm, st.rpm);
-      Param::SetInt(Param::pmpop, st.opPoint);
+      Param::SetInt(Param::pmprpm, status32[3] * 32);
+      Param::SetInt(Param::pmpop, status32[2]);
    }
    else
    {
@@ -225,4 +353,8 @@ void BmwOilPump::Stop()
    pump.Tick1ms(false, false, 0, &slot);
    polledId = 0;
    speedLow = false;
+   startState = START_COLD;
+   stateTicks = 0;
+   statusAge = NoReplyTicks;
+   newStatus = false;
 }

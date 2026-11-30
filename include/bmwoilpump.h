@@ -33,10 +33,15 @@
  * inverter off. Run is there so the gearbox can be pressurised and the motor
  * turned by hand while setting up the resolver.
  *
+ * The command frame follows the start-up sequence from Damien's working
+ * pump controller (see UpdateStartState() in bmwoilpump.cpp): a 900 ms cold
+ * start, then the run command, then byte 6 of every command is a copy of
+ * byte 6 of the pump's last status frame. The pump needs that copy, or it
+ * reports a comms fault.
+ *
  * For bench tests, "bmwpumpop" picks the run command byte (0x55 normally;
- * 0xCC and 0x33 are untested) and "bmwpumptmp" sends a fixed oil
- * temperature instead of the motor temperature (-1 = use the motor
- * temperature).
+ * 0xCC and 0x33 are untested) and "bmwpumptmp" sets the oil temperature sent
+ * to the pump (-1 = the standard 16 degC, byte 0x42).
  *
  * Bus settings are the same as for the Tesla pump: 19200 baud on the same
  * LIN port, enhanced (LIN 2.x) checksum, 8-byte frames, one frame every
@@ -61,8 +66,19 @@ public:
    void Stop();
 
 private:
+   //! Steps of the start-up sequence, see UpdateStartState()
+   enum StartState
+   {
+      START_COLD,     //!< "off", cold temperature byte, for 900 ms
+      START_READY,    //!< "off", normal temperature byte
+      START_STARTING, //!< run byte sent, waiting for a good status frame
+      START_ECHO,     //!< pump accepted, byte 6 copied from the pump
+   };
+
    void ProcessResponse();
    bool PumpWanted();
+   void UpdateStartState(bool run);
+   void FillCommand(uint8_t d[8], bool run);
 
 private:
    LinBus*  lin;
@@ -70,6 +86,11 @@ private:
    uint8_t  polledId;
    bool     speedLow;
    bool     faultPosted;
+   StartState startState;
+   uint16_t stateTicks;  //!< 10 ms steps since the sequence (re)started
+   uint16_t statusAge;   //!< 10 ms steps since the last status frame
+   uint8_t  status32[8]; //!< last status frame (0x32) from the pump
+   bool     newStatus;   //!< a status frame arrived since the last step
 };
 
 #endif // BMWOILPUMP_H
