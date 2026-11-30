@@ -176,7 +176,10 @@ void TeslaModel3::Initialize(LinBus* lin)
         ErrorMessage::Post(ERR_GATEDRIVEINITFAIL);
     }
 
+    // Both pump types share the same LIN port. Only the one selected by the
+    // "oilpump" parameter is run, see Ms10Task() and Ms100Task() below.
     oilpump.SetLinInterface(lin);
+    bmwOilpump.SetLinInterface(lin);
 }
 
 /**
@@ -236,19 +239,48 @@ void TeslaModel3::Ms100Task()
         powerOffCountdown = PowerOffDelay;
     }
 
-    oilpump.Ms100Task();
+    // Run the oil pump chosen by the "oilpump" parameter. This is checked on
+    // every tick so the choice can be changed while running, no reset needed.
+    // When set to Off nothing is sent on the LIN bus.
+    // Only the Tesla pump reports oil temperature (tmpoil) and runs the oil
+    // temperature controller. With Off or BMW selected, tmpoil is not updated,
+    // so oil temperature derating has no effect.
+    switch (Param::GetInt(Param::oilpump))
+    {
+    case OILPUMP_TESLA:
+        oilpump.Ms100Task();
+        break;
+    case OILPUMP_BMW:
+        bmwOilpump.Ms100Task();
+        break;
+    default:
+        break;
+    }
 }
 
 /**
- * \brief Run the oil pump control loop
+ * \brief Run the oil pump control loop for the selected pump type
  */
 void TeslaModel3::Ms10Task()
 {
-    oilpump.Ms10Task();
+    switch (Param::GetInt(Param::oilpump))
+    {
+    case OILPUMP_TESLA:
+        oilpump.Ms10Task();
+        break;
+    case OILPUMP_BMW:
+        bmwOilpump.Ms10Task();
+        break;
+    default:
+        break;
+    }
 }
 
 // Instance of the oil pump controller
 TeslaM3OilPump TeslaModel3::oilpump;
+
+// Instance of the BMW oil pump controller (placeholder, sends nothing yet)
+BmwOilPump TeslaModel3::bmwOilpump;
 
 // Instance of the power off countdown counter
 int32_t TeslaModel3::powerOffCountdown;

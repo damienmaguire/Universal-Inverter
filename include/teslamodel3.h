@@ -19,6 +19,7 @@
 #ifndef TESLAMODEL3_H
 #define TESLAMODEL3_H
 
+#include "bmwoilpump.h"
 #include "linbus.h"
 #include "teslam3oilpump.h"
 #include <stdint.h>
@@ -36,6 +37,7 @@ public:
 
 private:
     static TeslaM3OilPump oilpump;
+    static BmwOilPump     bmwOilpump;
     static int32_t        powerOffCountdown;
 };
 

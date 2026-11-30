@@ -24,7 +24,7 @@
    2. Temporary parameters
    3. Display values
  */
-//Next param id (increase when adding new parameter!): 170
+//Next param id (increase when adding new parameter!): 171
 //Next value Id: 2067
 /*              category     name         unit       min     max     default id */
 
@@ -167,6 +167,7 @@
     TESTP_ENTRY(CAT_TEST,    manualstart, ONOFF,     0,      1,      0,      150 ) \
 
 #define TESLA_M3_OIL_PUMP_PARAMETERS \
+    PARAM_ENTRY(CAT_OILPUMP, oilpump,     OILPUMPS,  0,      2,      1,      170 ) \
     PARAM_ENTRY(CAT_OILPUMP, tmpoilmax,   "°C",     70,    100,    100,      165 ) \
     PARAM_ENTRY(CAT_OILPUMP, tmpoilhigh,  "°C",     10,    100,     45,      166 ) \
     PARAM_ENTRY(CAT_OILPUMP, tmpoillow,   "°C",     10,    100,     25,      167 ) \
@@ -310,6 +311,7 @@
 #define STATUS       "0=None, 1=UdcLow, 2=UdcHigh, 4=UdcBelowUdcSw, 8=UdcLim, 16=EmcyStop, 32=MProt, 64=PotPressed, 128=TmpHs, 256=WaitStart, 512=BrakeCheck"
 #define STATUS3100   "0=None, 1=IGBTOC, 2=IGBTSC, 3=DESAT, 4=CLAMP, 5=TempWarn, 6=Temp_Shdn, 7=DIEOT, 8=VSUPOV, 9=VCCREGUV, 10=VCCREGOV, 11=VEEOR, 12=VREFOR, 13=DIECOMM, 14=WDOG, 15=VGE, 16=CRCERR,17=SPIERR,18=PWMDT,19=VDDOR,20=BISTFail,21=VGEPIN,22=INTPIN,23=FSENBPIN,24=FSSTATPIN,25=PWMALTPIN,26=PWMPIN,27=FSISOPIN"
 #define CHECKS       "0=CounterOnly, 1=StmCrc8"
+#define OILPUMPS     "0=Off, 1=Tesla, 2=BMW"
 #define TESLAM3GATESTATUS "0=Ok, 1=RxCRC, 2=Temp_Warn, 4=Temp_Shdn, 8=UVLOL, 16=UVLOH, 32=SENSE, 64=DESAT, 128=OVLOL, 256=OVLOH, 512=ASC, 1024=REGERRR, 2048=UVLOD, 4096=OVLOD, 8192=REGERRL, 16384=SPI_ERR, 32768=DT_ERR"
 #define CAT_MOTOR    "Motor"
 #define CAT_INVERTER "Inverter"
@@ -328,6 +330,10 @@
 
 #define CAN_PERIOD_100MS    0
 #define CAN_PERIOD_10MS     1
+
+#define OILPUMP_OFF         0
+#define OILPUMP_TESLA       1
+#define OILPUMP_BMW         2
 
 #define PARAM_ID_SUM_START_OFFSET (GIT_HASH+GIT_DIRTY)
 
