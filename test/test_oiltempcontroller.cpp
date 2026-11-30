@@ -118,6 +118,39 @@ static void MaxOperatingSpeedWhenTempLimitsConfiguredWrong()
    ASSERT(otc.PumpSpeed() == 255);
 }
 
+static void PumpModeOffStopsPump()
+{
+   OilTempController otc;
+   Param::SetInt(Param::pumpmode, PUMPMODE_OFF);
+   Param::SetInt(Param::opmode, MOD_RUN);
+   Param::SetInt(Param::tmpoil, 100);
+
+   otc.Ms100Task();
+
+   ASSERT(otc.PumpSpeed() == 0);
+}
+
+static void PumpModeRunUsesRunSpeedWhenSwitchedOff()
+{
+   OilTempController otc;
+   Param::SetInt(Param::pumpmode, PUMPMODE_RUN);
+
+   otc.Ms100Task();
+
+   ASSERT(otc.PumpSpeed() == 55);
+}
+
+static void PumpModeRunFollowsOilTemp()
+{
+   OilTempController otc;
+   Param::SetInt(Param::pumpmode, PUMPMODE_RUN);
+   Param::SetInt(Param::tmpoil, 45);
+
+   otc.Ms100Task();
+
+   ASSERT(otc.PumpSpeed() == 155);
+}
+
 REGISTER_TEST(
    OilTempControllerTest,
    StartupHasZeroPumpSpeed,
@@ -126,4 +159,7 @@ REGISTER_TEST(
    MaxOperatingSpeedWhenHotInRunMode,
    MaxOperatingSpeedWhenHotButSwitchedOff,
    MidOperatingSpeedWhenMiddleTempAndRunning,
-   MaxOperatingSpeedWhenTempLimitsConfiguredWrong);
+   MaxOperatingSpeedWhenTempLimitsConfiguredWrong,
+   PumpModeOffStopsPump,
+   PumpModeRunUsesRunSpeedWhenSwitchedOff,
+   PumpModeRunFollowsOilTemp);

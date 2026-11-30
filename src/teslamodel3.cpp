@@ -246,6 +246,7 @@ void TeslaModel3::Ms100Task()
     // temperature controller. The BMW pump does not report oil temperature,
     // so with Off or BMW selected tmpoil is not updated and oil temperature
     // derating has no effect.
+    // How the chosen pump behaves (Off, Norm or Run) is set by "pumpmode".
     switch (Param::GetInt(Param::oilpump))
     {
     case OILPUMP_TESLA:
@@ -260,7 +261,9 @@ void TeslaModel3::Ms100Task()
 }
 
 /**
- * \brief Run the oil pump control loop for the selected pump type
+ * \brief Run the oil pump control loop for the selected pump type. This is
+ * called every 10 ms whatever the inverter is doing, which is what lets
+ * pumpmode=Run keep the pump going while the inverter is off.
  */
 void TeslaModel3::Ms10Task()
 {

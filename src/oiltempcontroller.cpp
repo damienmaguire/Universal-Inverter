@@ -54,8 +54,25 @@ void OilTempController::Ms100Task()
    // the pump runs faster
    tmpoillow = MIN(tmpoillow, tmpoilhigh);
 
-   // Determine desired pump speed based on oil temperature and operation mode
-   if (Param::GetInt(Param::opmode) == MOD_OFF)
+   int pumpmode = Param::GetInt(Param::pumpmode);
+
+   // Determine desired pump speed based on oil temperature and operation mode.
+   // pumpmode Off: the pump is told to stop (speed 0). It still answers on
+   // LIN so the oil temperature keeps being read.
+   // pumpmode Run: always use the normal running speed, even when the
+   // inverter is off. This pressurises the gearbox so the motor can be turned
+   // by hand while setting up the resolver.
+   // pumpmode Norm: slow idle speed when off, normal speed otherwise.
+   if (pumpmode == PUMPMODE_OFF)
+   {
+      m_currentSpeed = 0;
+   }
+   else if (pumpmode == PUMPMODE_RUN)
+   {
+      m_currentSpeed =
+         ComputePumpSpeed(tmpoil, tmpoillow, tmpoilhigh, pumpspeed);
+   }
+   else if (Param::GetInt(Param::opmode) == MOD_OFF)
    {
       m_currentSpeed =
          ComputePumpSpeed(tmpoil, tmpoillow, tmpoilhigh, pumpspeedidle);

@@ -56,8 +56,14 @@ void BmwOilPump::SetLinInterface(LinBus* l)
 }
 
 /**
- * \brief Decide whether the pump should run: only in Run mode and while the
- * motor is slow enough that the gearbox's mechanical pump is not enough
+ * \brief Decide whether the pump should run. This depends on "pumpmode":
+ * - Off: never. The pump is sent the off command (0xAA) but still answers.
+ * - Norm: only in Run mode and while the motor is slow enough that the
+ *   gearbox's mechanical pump is not enough.
+ * - Run: always, whatever the inverter is doing and however fast the motor
+ *   turns. This pressurises the gearbox (it then holds a gear) so the motor
+ *   can be turned by hand through the output shaft while setting up the
+ *   resolver.
  */
 bool BmwOilPump::PumpWanted()
 {
@@ -72,7 +78,15 @@ bool BmwOilPump::PumpWanted()
    else
       speedLow = speed < onRpm;
 
-   return Param::GetInt(Param::opmode) == MOD_RUN && speedLow;
+   switch (Param::GetInt(Param::pumpmode))
+   {
+   case PUMPMODE_OFF:
+      return false;
+   case PUMPMODE_RUN:
+      return true;
+   default:
+      return Param::GetInt(Param::opmode) == MOD_RUN && speedLow;
+   }
 }
 
 /**

@@ -28,6 +28,11 @@
  * in the 8HP-TCU). Above that speed the gearbox's own mechanical pump takes
  * over, as on the car.
  *
+ * The "pumpmode" parameter changes this: Off keeps the pump off, Norm is the
+ * behaviour above, and Run keeps the pump running all the time, even with the
+ * inverter off. Run is there so the gearbox can be pressurised and the motor
+ * turned by hand while setting up the resolver.
+ *
  * Bus settings are the same as for the Tesla pump: 19200 baud on the same
  * LIN port, enhanced (LIN 2.x) checksum, 8-byte frames, one frame every
  * 10 ms.
