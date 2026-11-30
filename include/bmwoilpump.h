@@ -33,6 +33,11 @@
  * inverter off. Run is there so the gearbox can be pressurised and the motor
  * turned by hand while setting up the resolver.
  *
+ * For bench tests, "bmwpumpop" picks the run command byte (0x55 normally;
+ * 0xCC and 0x33 are untested) and "bmwpumptmp" sends a fixed oil
+ * temperature instead of the motor temperature (-1 = use the motor
+ * temperature).
+ *
  * Bus settings are the same as for the Tesla pump: 19200 baud on the same
  * LIN port, enhanced (LIN 2.x) checksum, 8-byte frames, one frame every
  * 10 ms.

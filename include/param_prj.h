@@ -24,8 +24,8 @@
    2. Temporary parameters
    3. Display values
  */
-//Next param id (increase when adding new parameter!): 173
-//Next value Id: 2071
+//Next param id (increase when adding new parameter!): 175
+//Next value Id: 2073
 /*              category     name         unit       min     max     default id */
 
 #define MOTOR_PARAMETERS_COMMON \
@@ -175,6 +175,8 @@
     PARAM_ENTRY(CAT_OILPUMP, pumpspeed,   "dig",     0,    255,     70,      164 ) \
     PARAM_ENTRY(CAT_OILPUMP, pumpspeedidle,"dig",    0,    255,     17,      168 ) \
     PARAM_ENTRY(CAT_OILPUMP, bmwpumprpm,  "rpm",     0,    20000,   500,     171 ) \
+    PARAM_ENTRY(CAT_OILPUMP, bmwpumpop,   BMWPUMPOPS, 0,     2,      0,      173 ) \
+    PARAM_ENTRY(CAT_OILPUMP, bmwpumptmp,  "°C",     -1,    150,    -1,      174 ) \
 
 #define VALUE_BLOCK1 \
     VALUE_ENTRY(version,     VERSTR,  2039 ) \
@@ -211,6 +213,8 @@
     VALUE_ENTRY(pmpeb0,      "",      2068 ) \
     VALUE_ENTRY(pmpeb1,      "",      2069 ) \
     VALUE_ENTRY(pmpfault,    PMPFAULTS, 2070 ) \
+    VALUE_ENTRY(pmprpm,      "rpm",   2071 ) \
+    VALUE_ENTRY(pmpop,       "",      2072 ) \
     VALUE_ENTRY(pwmio,       "",      2045 ) \
     VALUE_ENTRY(canio,       CANIOS,  2022 ) \
     VALUE_ENTRY(din_cruise,  ONOFF,   2023 ) \
@@ -319,6 +323,7 @@
 #define CHECKS       "0=CounterOnly, 1=StmCrc8"
 #define OILPUMPS     "0=Off, 1=Tesla, 2=BMW"
 #define PUMPMODES    "0=Off, 1=Norm, 2=Run"
+#define BMWPUMPOPS   "0=Run55, 1=OpCC, 2=Op33"
 #define PMPFAULTS    "0=None, 1=Temporary, 2=Permanent, 4=Comms, 8=NoReply, 16=NotDelivering"
 #define TESLAM3GATESTATUS "0=Ok, 1=RxCRC, 2=Temp_Warn, 4=Temp_Shdn, 8=UVLOL, 16=UVLOH, 32=SENSE, 64=DESAT, 128=OVLOL, 256=OVLOH, 512=ASC, 1024=REGERRR, 2048=UVLOD, 4096=OVLOD, 8192=REGERRL, 16384=SPI_ERR, 32768=DT_ERR"
 #define CAT_MOTOR    "Motor"
@@ -350,6 +355,11 @@
 #define PUMPMODE_OFF        0
 #define PUMPMODE_NORM       1
 #define PUMPMODE_RUN        2
+
+// bmwpumpop values: which "run" command byte the BMW pump is sent
+#define BMWPUMPOP_RUN55     0
+#define BMWPUMPOP_CC        1
+#define BMWPUMPOP_33        2
 
 #define PARAM_ID_SUM_START_OFFSET (GIT_HASH+GIT_DIRTY)
 

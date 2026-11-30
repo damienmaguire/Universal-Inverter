@@ -34,6 +34,28 @@ static const int32_t SpeedHysteresis = 50;
 //! \brief Number of 1 ms protocol steps in each 10 ms task
 static const int TicksPer10ms = 10;
 
+//! \brief bmwpumptmp at this value means "use the motor temperature"
+static const int32_t UseMotorTemp = -1;
+
+/**
+ * \brief The command byte sent to make the pump run, chosen by bmwpumpop.
+ * 0x55 is what the 330e uses. 0xCC and 0x33 exist in the pump's protocol
+ * but are untested and the 330e calibration never uses them. They are only
+ * here so they can be tried on the bench if the pump runs too slowly.
+ */
+static uint8_t RunOperatingPoint()
+{
+   switch (Param::GetInt(Param::bmwpumpop))
+   {
+   case BMWPUMPOP_CC:
+      return 0xCC;
+   case BMWPUMPOP_33:
+      return 0x33;
+   default:
+      return LINPUMP_OP_RUN;
+   }
+}
+
 /**
  * \brief Initialise the BMW oil pump controller. The protocol timings are the
  * defaults in LinPump, which match the 8HP-TCU settings.
@@ -114,7 +136,12 @@ void BmwOilPump::Ms10Task()
    bool run = PumpWanted();
    // The pump wants the gearbox oil temperature. There is no sump sensor on
    // the inverter, so the motor temperature is the closest reading we have.
-   int32_t oilTemp = Param::GetInt(Param::tmpm);
+   // Setting bmwpumptmp to anything other than -1 sends that temperature
+   // instead, to rule out a cold or warm-up reading slowing the pump down.
+   int32_t oilTemp = Param::GetInt(Param::bmwpumptmp);
+
+   if (oilTemp == UseMotorTemp)
+      oilTemp = Param::GetInt(Param::tmpm);
 
    for (int i = 0; i < TicksPer10ms; i++)
    {
@@ -124,7 +151,14 @@ void BmwOilPump::Ms10Task()
       {
          if (slot.publish)
          {
-            // Our command frame (0x30)
+            // Our command frame (0x30). If the pump is told to run, swap
+            // in the run byte chosen by bmwpumpop. Byte 6 is a check value
+            // worked out from byte 0, so it is worked out again here.
+            if (slot.id == LINPUMP_ID_CMD && slot.data[0] == LINPUMP_OP_RUN)
+            {
+               slot.data[0] = RunOperatingPoint();
+               slot.data[6] = Lin::Crc8(slot.data, 1);
+            }
             lin->Request(slot.id, slot.data, sizeof(slot.data));
          }
          else
@@ -149,6 +183,20 @@ void BmwOilPump::Ms100Task()
    Param::SetFloat(Param::pmpcur, st.currentmA / 1000.0f);
    Param::SetInt(Param::pmpeb0, st.eb0);
    Param::SetInt(Param::pmpeb1, st.eb1);
+
+   // The pump's own report of its speed and the command it is acting on.
+   // These read 0 until the pump has answered and while its answers are
+   // missing, so a 0 here can mean "no reply" as well as "stopped".
+   if (st.seen32 && !(pump.StatusWord() & LINPUMP_ST_NORX))
+   {
+      Param::SetInt(Param::pmprpm, st.rpm);
+      Param::SetInt(Param::pmpop, st.opPoint);
+   }
+   else
+   {
+      Param::SetInt(Param::pmprpm, 0);
+      Param::SetInt(Param::pmpop, 0);
+   }
 
    uint8_t classes = pump.Classes();
    Param::SetInt(Param::pmpfault, classes);
