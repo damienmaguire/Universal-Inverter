@@ -103,6 +103,16 @@ static const uint16_t TeslaM3Hs[] = { TESLAM3HS };
 /* Tesla M3 motor sensor with 1k from 3.3V and 47K to GND */
 static const uint16_t TeslaM3Motor[] = { TESLAM3MOTOR };
 
+/* BMW 330e / 8HP hybrid motor NTC (R25 2398 ohm, Beta 3868 K).
+ * Uses the same Tesla M3 motor-temp front end as TESLAM3MOTOR:
+ * 1 kOhm from 3.3 V, 47 kOhm to GND, 12-bit ADC, scaled as
+ * 4096 * 47k / (47k + R + 1k) in misc/temp_sensors.ods.
+ * Those resistor values come from the M3_DU firmware tables, not
+ * from a measurement on this board.
+ * Damien measured 6-50 C; values outside that range are
+ * extrapolated from the Beta fit and are provisional. */
+static const uint16_t Bmw330eMotor[] = { BMW330EMOTOR };
+
 static const TEMP_SENSOR sensors[] =
 {
    { -25, 105, 5,  TABLEN(JCurve),         NTC, JCurve     },
@@ -126,7 +136,8 @@ static const TEMP_SENSOR sensors[] =
    { -40, 300, 10, TABLEN(OutlanderFront), NTC, OutlanderFront },
    { -50, 150, 10, TABLEN(epcosb57861),    NTC, epcosb57861},
    { -20, 200, 5,  TABLEN(ToyotaGen2),     NTC, ToyotaGen2 },
-   { -30, 120, 5,  TABLEN(TeslaM3Motor),   NTC, TeslaM3Motor }
+   { -30, 120, 5,  TABLEN(TeslaM3Motor),   NTC, TeslaM3Motor },
+   { -40, 150, 10, TABLEN(Bmw330eMotor),   NTC, Bmw330eMotor }
 };
 
 float TempMeas::Lookup(int digit, Sensors sensorId)
