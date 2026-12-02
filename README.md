@@ -75,8 +75,15 @@ These still have to be set, and where needed measured, on the bench before the m
 * `polepairs` = 8
 * `respolepairs` = 8
 * `encmode`: the resolver mode to suit the 330e resolver
-* `snsm`: a motor temperature sensor entry for the BMW sensor
 * `syncofs` and the other values that can only be found by measurement on the bench
+
+## 330e motor temperature sensor
+
+Set `snsm` to 25 (BMW-330e) once the stator NTC is wired to the Tesla Model 3 motor-temp input. The table is from Damien's measurements of 6-50 °C (R25 2398 Ω, Beta 3868 K). Values outside that range are extrapolated from the Beta fit and are provisional.
+
+The ADC counts use the same front end as the Tesla motor sensor in the M3_DU firmware: 1 kΩ from 3.3 V, 47 kΩ to ground, and a 12-bit ADC. Those resistor values come from the firmware tables (`misc/temp_sensors.ods`), not from a measurement on the board.
+
+The 47 kΩ was chosen for Tesla's ~95 kΩ motor sensor. On this ~2.4 kΩ NTC the ADC barely moves above about 60 °C (less than one count per 2 °C around 100 °C). If you want a usable reading for BMW's 100 °C current derate, replace the 47 kΩ with 1.5 kΩ or 2.2 kΩ and the firmware table has to be rebuilt to match. Leave `tmpmmax` at 300 °C (derating off) until the reading has been checked against a thermometer.
 
 ## Hardware
 
