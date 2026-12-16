@@ -220,6 +220,46 @@ void PwmGeneration::PwmInit()
       AcHeatTimerSetup();
 }
 
+/* Estimated motor torque, in Nm.
+ * Worked out from the measured id and iq currents and the motor settings
+ * polepairs, fluxlinkage and lqminusld. It is an estimate, not a reading
+ * from a torque sensor. The 8HP gearbox can be sent this number as its
+ * torque request (TorqueSet).
+ *
+ * T = 1.5 * polepairs * (fluxlinkage * iq + (Ld - Lq) * id * iq)
+ * fluxlinkage is stored in mWb and lqminusld in mH, so both are divided
+ * by 1000 to turn them into Wb and H. (Ld - Lq) is -lqminusld.
+ * id and iq are the same amp values published as the id and iq spot values.
+ */
+static s32fp EstimateTorque(s32fp id, s32fp iq)
+{
+   int polepairs = Param::GetInt(Param::polepairs);
+   s32fp fluxMilliWb = Param::Get(Param::fluxlinkage);
+   s32fp lqMinusLdMilliH = Param::Get(Param::lqminusld);
+   // flux_mWb * iq, still in the 1/32 unit the spot values use
+   int64_t fluxTerm = ((int64_t)fluxMilliWb * iq) / 32;
+   // lqminusld_mH * id * iq, same 1/32 unit. Divide as we go so a few
+   // hundred amps, and the full inductance setting, cannot overflow.
+   int64_t reluctance = ((int64_t)lqMinusLdMilliH * id) / 32;
+   reluctance = (reluctance * iq) / 32;
+   // 1.5 / 1000 = 3 / 2000. Round to the nearest 1/32 Nm.
+   int64_t torque = (fluxTerm - reluctance) * 3 * (int64_t)polepairs;
+
+   if (torque >= 0)
+      torque += 1000;
+   else
+      torque -= 1000;
+
+   torque /= 2000;
+
+   if (torque > INT32_MAX)
+      torque = INT32_MAX;
+   else if (torque < INT32_MIN)
+      torque = INT32_MIN;
+
+   return (s32fp)torque;
+}
+
 s32fp PwmGeneration::ProcessCurrents(s32fp& id, s32fp& iq)
 {
    if (initwait > 0)
@@ -239,6 +279,7 @@ s32fp PwmGeneration::ProcessCurrents(s32fp& id, s32fp& iq)
 
    Param::SetFixed(Param::id, FOC::id);
    Param::SetFixed(Param::iq, FOC::iq);
+   Param::SetFixed(Param::tqest, EstimateTorque(FOC::id, FOC::iq));
    Param::SetFixed(Param::il1, il1);
    Param::SetFixed(Param::il2, il2);
 

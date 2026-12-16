@@ -77,6 +77,16 @@ These still have to be set, and where needed measured, on the bench before the m
 * `encmode`: the resolver mode to suit the 330e resolver
 * `syncofs` and the other values that can only be found by measurement on the bench
 
+## Estimated motor torque
+
+The FOC firmware has a spot value `tqest` (ID 2073, unit Nm). It is an estimate of shaft torque from the measured `id` and `iq` currents, not a torque sensor:
+
+T = 1.5 * pole pairs * (flux linkage * iq + (Ld - Lq) * id * iq)
+
+`fluxlinkage` is in mWb and `lqminusld` is in mH. (Ld - Lq) is minus `lqminusld`. For the 330e calibration (8 pole pairs, flux linkage 45 mWb, Lq - Ld about 0.042 mH) this is about 0.54 Nm per amp of `iq` when `id` is 0.
+
+Map `tqest` on the CAN map and send it to the 8HP controller's `TorqueSet` (Nm, signed). A gain of 1 sends whole Nm.
+
 ## 330e motor temperature sensor
 
 Set `snsm` to 25 (BMW-330e) once the stator NTC is wired to the Tesla Model 3 motor-temp input. The table is from Damien's measurements of 6-50 °C (R25 2398 Ω, Beta 3868 K). Values outside that range are extrapolated from the Beta fit and are provisional.

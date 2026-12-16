@@ -25,7 +25,7 @@
    3. Display values
  */
 //Next param id (increase when adding new parameter!): 175
-//Next value Id: 2073
+//Next value Id: 2074
 /*              category     name         unit       min     max     default id */
 
 #define MOTOR_PARAMETERS_COMMON \
@@ -247,6 +247,8 @@
 #define VALUES_FOC \
     VALUE_ENTRY(id,      "A",     2049 ) \
     VALUE_ENTRY(iq,      "A",     2050 ) \
+    /* Estimated shaft torque in Nm, from id and iq. Not a torque sensor. */ \
+    VALUE_ENTRY(tqest,   "Nm",    2073 ) \
     VALUE_ENTRY(ifw,     "A",     2048 ) \
     VALUE_ENTRY(ud,      "dig",   2046 ) \
     VALUE_ENTRY(uq,      "dig",   2047 ) \
