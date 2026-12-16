@@ -70,6 +70,8 @@ To stop the pump the firmware sends "off" again. If the pump stops answering for
 
 ## 330e motor settings still to do
 
+Suggested starting values from the BMW EME3 calibration are in [`misc/bmw-330e-foc-suggested-params.json`](misc/bmw-330e-foc-suggested-params.json), with notes in [`misc/bmw-330e-foc-suggested-params.md`](misc/bmw-330e-foc-suggested-params.md).
+
 These still have to be set, and where needed measured, on the bench before the motor is run:
 
 * `polepairs` = 8
