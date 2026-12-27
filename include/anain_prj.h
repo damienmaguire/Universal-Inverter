@@ -53,4 +53,22 @@
    ANA_IN_ENTRY(tmphs2,    GPIOA, 0) \
    ANA_IN_ENTRY(tmphs3,    GPIOA, 1) \
 
+/* Jaguar I-Pace FDU_V2 analog map.
+ * Throttle order is the standard Huebner order, not the swapped Tesla order.
+ * PA0 is coolant temperature and PA1 is motor temperature 2. Those pins are
+ * reused as tmphs2/tmphs3 so the analog list stays the same length, but
+ * vehiclecontrol.cpp must not treat them as extra heatsink sensors.
+ */
+#define ANA_IN_LIST_IPACE \
+   ANA_IN_ENTRY(throttle1, GPIOC, 1) /* THROTTLE 1 IN */ \
+   ANA_IN_ENTRY(throttle2, GPIOC, 0) /* THROTTLE 2 IN */ \
+   ANA_IN_ENTRY(udc,       GPIOC, 3) /* UDC_IN from the AMC1301 / MCP6291 amp */ \
+   ANA_IN_ENTRY(tmpm,      GPIOC, 2) /* TMPM1_IN motor temperature 1 */ \
+   ANA_IN_ENTRY(tmphs,     GPIOC, 4) /* TMPHS_IN isolated heatsink temperature */ \
+   ANA_IN_ENTRY(uaux,      GPIOA, 3) /* PA3 is REV_IN on this board, same as Tesla */ \
+   ANA_IN_ENTRY(il1,       GPIOA, 5) /* IL1_IN phase A current */ \
+   ANA_IN_ENTRY(il2,       GPIOB, 0) /* IL2_IN phase B current */ \
+   ANA_IN_ENTRY(tmphs2,    GPIOA, 0) /* TMPWTR_IN coolant temperature, not a heatsink */ \
+   ANA_IN_ENTRY(tmphs3,    GPIOA, 1) /* TMPM2_IN motor temperature 2, not a heatsink */ \
+
 #endif // ANAIN_PRJ_H_INCLUDED

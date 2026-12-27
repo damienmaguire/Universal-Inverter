@@ -50,6 +50,7 @@
 #include "GD31xxOI.h"
 #include "delay.h"
 #include "teslamodel3.h"
+#include "ipacefdu.h"
 #include "sdocommands.h"
 #include "linbus.h"
 
@@ -296,7 +297,8 @@ void Param::Change(Param::PARAM_NUM paramNum)
          //disable for blue pill and Tesla M3
          if (
             hwRev == HW_BLUEPILL || hwRev == HW_TESLAM3RDU ||
-            hwRev == HW_TESLAM3FDU || hwRev == HW_MG)
+            hwRev == HW_TESLAM3FDU || hwRev == HW_MG ||
+            hwRev == HW_IPACE)
             return;
          switch (Param::GetInt(Param::outmode))
          {
@@ -478,6 +480,15 @@ int main(void)
       TeslaModel3::Initialize(&(*lin));
       ms100Handler = &TeslaModel3::Ms100Task;
       ms10Handler = &TeslaModel3::Ms10Task;
+   }
+   else if (hwRev == HW_IPACE)
+   {
+      /* FDU_V2 has no Tesla LIN oil pump and no STGAP1AS SPI chain.
+       * PB5 is CRUISE_IN and PC10 is LINK DISCH, so those Tesla start-up
+       * steps must stay off. Keep the PA15 power hold and T15 shutdown.
+       */
+      IPaceFdu::Initialize();
+      ms100Handler = &IPaceFdu::Ms100Task;
    }
 
    scheduler.emplace(hwRev == HW_BLUEPILL ? TIM4 : TIM2);

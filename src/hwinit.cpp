@@ -180,6 +180,11 @@ static HWREV ReadHighDensityVariant()
 
    if (result > 327 && result < 347) return HW_MG;
    else if (result > 395 && result < 419) return HW_TESLAM3RDU;
+   /* FDU_V2 uses 47K to +5V and 3K9 to GND on PC5. That divider lands near
+    * 475 ADC counts. Without this window the board would fall through to
+    * HW_MINI and load a pin map that drives the HF resolver and T15 pins.
+    */
+   else if (result > 460 && result < 490) return HW_IPACE;
    else if (result > 641 && result < 680) return HW_TESLAM3FDU;
    else return HW_MINI;
 }
@@ -285,6 +290,20 @@ HWREV io_setup()
       case HW_TESLAM3FDU:
          ANA_IN_CONFIGURE(ANA_IN_LIST_TESLAM3);
          DIG_IO_CONFIGURE(DIG_IO_LIST_TESLAM3);
+         break;
+      case HW_IPACE:
+         /* Load the FDU_V2 analog and digital maps after the standard list. */
+         ANA_IN_CONFIGURE(ANA_IN_LIST_IPACE);
+         DIG_IO_CONFIGURE(DIG_IO_LIST_IPACE);
+         /* The standard map drives PC5 as brk_out. Put the board-detect pin
+          * back to analog so nothing pulls the 47K/3K9 divider.
+          */
+         gpio_set_mode(GPIOC, GPIO_MODE_INPUT, GPIO_CNF_INPUT_ANALOG, GPIO5);
+         /* PC10 is pulled low at reset, which leaves LINK DISCH on. Drive it
+          * high straight away so the DC link is not held in discharge while
+          * the rest of start-up runs. HIGH on PC10 turns discharge OFF.
+          */
+         DigIo::hv_disch_en.Set();
          break;
       case HW_BLUEPILL:
          ANA_IN_CONFIGURE(ANA_IN_LIST_BLUEPILL);

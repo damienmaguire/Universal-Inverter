@@ -533,7 +533,10 @@ void Encoder::InitResolverMode()
 }
 
 /** Initialize the hardware exciter needed to achieve an 8.8kHz exciter
- * sine wave. This only works on high-density STM32F103VC parts
+ * sine wave. This only works on high-density STM32F103VC parts.
+ * Tesla M3 and I-Pace FDU_V2 both drive this from PC6 TIM8_CH1 and read
+ * resolver cosine/sine on PA6/PA7. The 28 us / 85 us sample delays were
+ * scoped on Tesla hardware and still need a scope check on FDU_V2.
  */
 void Encoder::InitHFResolverMode()
 {

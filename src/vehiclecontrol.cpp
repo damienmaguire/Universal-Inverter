@@ -441,6 +441,17 @@ void VehicleControl::GetDigInputs()
       Param::SetInt(Param::din_emcystop, 2);
       Param::SetInt(Param::din_desat, 2);
    }
+   else if (hwRev == HW_IPACE)
+   {
+      /* FDU_V2 has no over-current read-back pin, and the emergency-stop /
+       * desat nets are tied high. Report those inputs as "na" so a floating
+       * or unused pin cannot look like a live fault.
+       */
+      Param::SetInt(Param::din_ocur, 2);
+      Param::SetInt(Param::din_mprot, 2);
+      Param::SetInt(Param::din_emcystop, 2);
+      Param::SetInt(Param::din_desat, 2);
+   }
    else
    {
       Param::SetInt(Param::din_mprot, DigIo::mprot_in.Get());
@@ -713,6 +724,26 @@ void VehicleControl::GetTemps(float& tmphs, float &tmpm)
          tmphs = TempMeas::Lookup(tmphsi, snshs);
          tmphs = MAX(tmphs, TempMeas::Lookup(tmphs2i, snshs));
          tmphs = MAX(tmphs, TempMeas::Lookup(tmphs3i, snshs));
+      }
+      else if (hwRev == HW_IPACE)
+      {
+         /* FDU_V2 uses the same three ADC pins as the Tesla heatsink trio,
+          * but they are three different sensors:
+          *   PC4 / tmphs  = isolated heatsink
+          *   PA0 / tmphs2 = coolant
+          *   PA1 / tmphs3 = motor temperature 2
+          * Heatsink derating must use PC4 only. Motor derating uses the
+          * hotter of the two motor sensors. Coolant is reported separately.
+          * The lookup curves still need I-Pace bench calibration.
+          */
+         int16_t tmpwtri = AnaIn::tmphs2.Get();
+         int16_t tmpm2i = AnaIn::tmphs3.Get();
+         float tmpm2 = TempMeas::Lookup(tmpm2i, snsm);
+
+         tmphs = TempMeas::Lookup(tmphsi, snshs);
+         tmpm = MAX(tmpm, tmpm2);
+         Param::SetFloat(Param::tmpm2, tmpm2);
+         Param::SetFloat(Param::tmpwtr, TempMeas::Lookup(tmpwtri, snshs));
       }
       else
       {

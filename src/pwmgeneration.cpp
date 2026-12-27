@@ -158,7 +158,16 @@ void PwmGeneration::SetOpmode(int _opmode)
 
 extern "C" void tim1_brk_isr(void)
 {
-   if (hwRev == HW_TESLAM3RDU || hwRev == HW_TESLAM3FDU || hwRev == HW_MG)
+   if (hwRev == HW_IPACE)
+   {
+      /* FDU_V2 feeds every gate-driver fault and the current window
+       * comparator into one NAND gate on PB12. PE3 is not connected, so
+       * reading ocur_in would sample a floating pin. Report one combined
+       * hardware trip instead of guessing over-current versus desat.
+       */
+      ErrorMessage::Post(ERR_DESAT);
+   }
+   else if (hwRev == HW_TESLAM3RDU || hwRev == HW_TESLAM3FDU || hwRev == HW_MG)
    {
       // On the Tesla M3 and MG inverters there are only two sources of
       // break signals. Only over-current is separately checkable.
@@ -436,6 +445,10 @@ uint16_t PwmGeneration::TimerSetup(uint16_t deadtime, bool activeLow)
    if (hwRev == HW_BLUEPILL || hwRev == HW_PRIUS)
       timer_set_break_polarity_low(PWM_TIMER);
    else
+      /* Tesla M3, MG, I-Pace FDU_V2 and the Huebner boards all trip TIM1
+       * BKIN with an active-high fault. FDU_V2 uses a 74HC30 NAND, so the
+       * idle level is high and a fault pulls the break input high.
+       */
       timer_set_break_polarity_high(PWM_TIMER);
 
    timer_enable_break(PWM_TIMER);

@@ -4,6 +4,8 @@
 
 Firmware for Damien Maguire's Tesla Model 3 [inverter replacement project](https://github.com/damienmaguire/Tesla-Model-3-Drive-Unit). This firmware is a maintained fork of Johannes Huebner's [stm32-sine](https://github.com/jsphuebner/stm32-sine) firmware.
 
+This branch also detects the Jaguar I-Pace Front Drive Unit logic board rev 2 (`FDU_V2` / `HW_IPACE`) and loads its pin map. Bench calibration notes are in [FDU_V2_NOTES.md](FDU_V2_NOTES.md).
+
 Though not a prime focus of the project it should run on any revision of the "Huebner" hardware <https://github.com/jsphuebner/inverter-hardware> as well as any derivatives such as the Open Source Tesla controller <https://github.com/damienmaguire>.
 
 ## Features
@@ -11,6 +13,7 @@ Though not a prime focus of the project it should run on any revision of the "Hu
 Over the original stm32-sine firmware this fork adds:
 
 * Support for the M3_DU inverter PCB
+* Support for the Jaguar I-Pace FDU_V2 logic board
 * Configuration and fault monitoring of the M3_DU gate drivers
 * Tesla Model 3 oil pump control
 * Robust configuration over CAN using [OpenInverter CAN Tool](https://github.com/davefiddes/openinverter-can-tool/) or [esp32-web-interface](https://github.com/jsphuebner/esp32-web-interface/tree/can-backend)
